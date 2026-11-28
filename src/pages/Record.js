@@ -1,10 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api, apiAvailable } from '../lib/awsApi';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useTracker } from '../context/TrackerContext';
 import RouteMap from '../components/RouteMap';
 import SplitsTable from '../components/SplitsTable';
 import { fmtKm, fmtPace, fmtTime, toKey } from '../lib/utils';
+import { pf } from '../lib/plan';
+
+const PACE_HINT = {
+  easy: (p) => `tempo ok. ${pf(p)} lub wolniej`,
+  long: (p) => `tempo ok. ${pf(p)}`,
+  tempo: (p) => `tempo odcinka ${pf(p)}`,
+  interval: (p) => `tempo odcinków ${pf(p)}`,
+  race: (p) => `tempo startowe ${pf(p)}`,
+};
+
+// cel z planu: opis jednostki, a w trakcie biegu pasek postępu dystansu
+function TargetCard({ target, km, onClear }) {
+  const pct = km != null ? Math.min(100, (km / target.distanceKm) * 100) : null;
+  return (
+    <section className="card target">
+      <span className="muted small">Trening z planu · {target.date}</span>
+      <strong>{target.title}</strong>
+      <p className="muted small">{target.detail}</p>
+      <p className="small">
+        Cel: {fmtKm(target.distanceKm, 1)}
+        {target.paceSec && PACE_HINT[target.type] ? ` · ${PACE_HINT[target.type](target.paceSec)}` : ''}
+      </p>
+      {pct != null && (
+        <>
+          <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+          <p className="small">{fmtKm(km, 2)} z {fmtKm(target.distanceKm, 1)}{pct >= 100 ? ' 🎉 dystans zaliczony' : ''}</p>
+        </>
+      )}
+      {onClear && <button className="ghost" onClick={onClear}>Zrezygnuj z planu</button>}
+    </section>
+  );
+}
 
 const MIN_SAVE_M = 50;
 
@@ -26,12 +59,30 @@ function GpsChip({ accuracy }) {
 
 // ---------- ekran po zakończeniu biegu ----------
 function Review() {
-  const { result, demo, reset } = useTracker();
+  const { result, demo, reset, target } = useTracker();
   const { addRun } = useData();
   const navigate = useNavigate();
-  const [note, setNote] = useState(demo ? 'Symulacja (do usunięcia)' : '');
+  const [note, setNote] = useState(demo ? 'Symulacja (do usunięcia)' : target ? `Plan: ${target.title}` : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const noteTouched = useRef(false);
+
+  // Amazon Location Service (przez API Gateway + Lambda): podpowiedz nazwę miejsca startu w notatce
+  useEffect(() => {
+    const start = result.coords && result.coords[0];
+    if (demo || !start || !apiAvailable()) return;
+    let cancelled = false;
+    api(`/place?lat=${start[0]}&lng=${start[1]}`, { auth: true })
+      .then((r) => {
+        if (!cancelled && r && r.place && !noteTouched.current) {
+          setNote((cur) => (cur ? `${cur} · ${r.place}` : `Bieg: ${r.place}`));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [result, demo]);
 
   const km = result.distanceM / 1000;
   const tooShort = result.distanceM < MIN_SAVE_M || result.durationSec < 10;
@@ -51,6 +102,7 @@ function Review() {
         splits: result.splits,
         startedAt: result.startedAt,
         source: demo ? 'demo' : 'gps',
+        planDate: !demo && target ? target.date : null,
       });
       reset();
       navigate('/treningi');
@@ -96,7 +148,10 @@ function Review() {
           className="wide"
           placeholder="Notatka (opcjonalnie)"
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => {
+            noteTouched.current = true;
+            setNote(e.target.value);
+          }}
           maxLength={200}
         />
         {tooShort && (
@@ -141,6 +196,8 @@ export default function Record() {
           {info.error && <p className="bad">{info.error}</p>}
           <button className="start-btn" onClick={() => t.start(false)}>▶ Start</button>
         </section>
+
+        {t.target && <TargetCard target={t.target} onClear={() => t.setTarget(null)} />}
 
         <section className="card">
           <h2>Zanim pobiegniesz</h2>
@@ -191,6 +248,8 @@ export default function Record() {
           {phase !== 'searching' && <button className="stop-btn" onClick={finish}>⏹ Koniec</button>}
         </div>
       </section>
+
+      {t.target && <TargetCard target={t.target} km={km} />}
 
       <section className="card">
         <RouteMap coords={path} follow={phase === 'running'} height={340} />

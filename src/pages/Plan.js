@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useTracker } from '../context/TrackerContext';
 import {
   GOALS, parsePace, assess, generatePlan, pf, sessionStatus, planProgress,
   suggestCurrentPace, weeklyKmAverage,
@@ -136,6 +138,12 @@ function PlanForm({ runs, initial, onGenerate }) {
 // ---------- widok planu ----------
 function PlanView({ plan, runs, draft, busy, error, onSave, onBack, onDelete }) {
   const todayKey = today();
+  const tracker = useTracker();
+  const navigate = useNavigate();
+  const startSession = (s) => {
+    tracker.setTarget(s);
+    navigate('/bieg');
+  };
   const currentWeek =
     plan.weeks.find((w) => w.sessions[w.sessions.length - 1].date >= todayKey)?.n || plan.weeks[plan.weeks.length - 1].n;
   const [open, setOpen] = useState(() => new Set([draft ? 1 : currentWeek]));
@@ -197,7 +205,8 @@ function PlanView({ plan, runs, draft, busy, error, onSave, onBack, onDelete }) 
             {isOpen && (
               <div className="sessions">
                 {w.sessions.map((s) => {
-                  const st = draft ? STATUS.upcoming : STATUS[sessionStatus(s, runs, todayKey)];
+                  const stKey = draft ? 'upcoming' : sessionStatus(s, runs, todayKey);
+                  const st = STATUS[stKey];
                   const t = TYPE[s.type];
                   return (
                     <div key={s.date} className={`session ${st.cls === 'today' ? 'is-today' : ''}`}>
@@ -209,6 +218,16 @@ function PlanView({ plan, runs, draft, busy, error, onSave, onBack, onDelete }) 
                           <span className="muted"> · {fmtKm(s.distanceKm, 1)}</span>
                         </div>
                         <div className="muted small">{s.detail}</div>
+                        {!draft && stKey !== 'done' && (
+                          <button
+                            className="start-mini"
+                            disabled={tracker.active}
+                            title={tracker.active ? 'Bieg już trwa' : 'Uruchom ten trening'}
+                            onClick={() => startSession(s)}
+                          >
+                            ▶ Start
+                          </button>
+                        )}
                       </div>
                       <div className={`s-status ${st.cls}`} title={st.title}>{st.icon}</div>
                     </div>

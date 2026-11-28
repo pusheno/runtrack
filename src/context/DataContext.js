@@ -96,7 +96,7 @@ export function DataProvider({ user, signOut, children }) {
   // Podsumowanie dla administratora: aktualizujemy je automatycznie po każdej zmianie danych
   // (dzięki temu uzupełnia się też dla starych kont, bez ręcznych kroków).
   useEffect(() => {
-    if (!userId || !profile || !runsLoaded || !planLoaded) return undefined;
+    if (isAdmin || !userId || !profile || !runsLoaded || !planLoaded) return undefined; // admin nie biega
     const t = setTimeout(async () => {
       try {
         const next = buildUserStats(runs, profile.nickname, plan);
@@ -112,7 +112,7 @@ export function DataProvider({ user, signOut, children }) {
       }
     }, 2500);
     return () => clearTimeout(t);
-  }, [userId, profile, runs, runsLoaded, plan, planLoaded]);
+  }, [isAdmin, userId, profile, runs, runsLoaded, plan, planLoaded]);
 
   const addRun = async (values) => {
     const { data, errors } = await client.models.Run.create(values);

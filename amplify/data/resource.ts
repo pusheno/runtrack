@@ -13,6 +13,7 @@ const schema = a.schema({
       splits: a.integer().array(), // czas każdego pełnego kilometra w sekundach
       startedAt: a.datetime(), // moment startu (ISO 8601)
       source: a.string(), // 'gps' | 'demo' (puste = wpis ręczny)
+      planDate: a.date(), // data jednostki z planu, którą ten bieg realizuje (puste = bieg poza planem)
     })
     .authorization((allow) => [allow.owner()]),
 
@@ -22,6 +23,9 @@ const schema = a.schema({
       nickname: a.string().required(),
       monthlyGoalKm: a.float(),
       showInRanking: a.boolean(),
+      // Przypomnienia e-mail o treningu z planu (opt-in). Adres widzi tylko właściciel i funkcja wysyłająca.
+      remindersOn: a.boolean(),
+      email: a.string(),
     })
     .authorization((allow) => [allow.owner()]),
 

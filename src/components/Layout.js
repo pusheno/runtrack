@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
+import { loadAvatarUrl } from '../lib/storage';
 import { useData } from '../context/DataContext';
 import { useTracker } from '../context/TrackerContext';
 import { fmtKm, fmtTime } from '../lib/utils';
@@ -16,22 +18,39 @@ export default function Layout() {
   const { profile, isAdmin } = useData();
   const { active, phase, live } = useTracker();
   const { pathname } = useLocation();
+  const [avatar, setAvatar] = useState(null);
+
+  // zdjęcie profilowe z Amazon S3
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => loadAvatarUrl().then((u) => alive && setAvatar(u));
+    refresh();
+    window.addEventListener('runtrack:avatar', refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('runtrack:avatar', refresh);
+    };
+  }, []);
 
   return (
     <div className="shell">
       <header className="topbar">
         <div className="brand">🏃 RunTrack</div>
-        <nav className="nav">
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-              <span className="nav-icon">{l.icon}</span>
-              <span className="nav-label">{l.label}</span>
-            </NavLink>
-          ))}
-        </nav>
+        {!isAdmin && (
+          <nav className="nav">
+            {links.map((l) => (
+              <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+                <span className="nav-icon">{l.icon}</span>
+                <span className="nav-label">{l.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
         <div className="topright">
           {isAdmin && <Link to="/admin" className="who" title="Panel administratora">🛡 Admin</Link>}
-          <Link to="/profil" className="who" title="Profil i ustawienia">👤 {profile.nickname}</Link>
+          <Link to="/profil" className="who" title="Profil i ustawienia">
+            {avatar ? <img className="avatar-sm" src={avatar} alt="" /> : '👤'} {profile.nickname}
+          </Link>
         </div>
       </header>
 

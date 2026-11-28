@@ -244,7 +244,8 @@ export function generatePlan({ currentPace, goalPace, goalKm, weeks, days, baseK
 
 // ---------- powiązanie z prawdziwymi treningami ----------
 export function sessionStatus(s, runs, todayKey) {
-  const km = sumKm(runs.filter((r) => r.date === s.date));
+  // bieg uruchomiony z planu liczy się do wskazanej jednostki (planDate), pozostałe do swojej daty
+  const km = sumKm(runs.filter((r) => (r.planDate ? r.planDate === s.date : r.date === s.date)));
   const need = s.type === 'race' ? 0.9 : 0.7;
   if (km >= s.distanceKm * need) return 'done';
   if (s.date < todayKey) return km > 0 ? 'partial' : 'missed';

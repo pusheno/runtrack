@@ -19,6 +19,27 @@ export function TrackerProvider({ children }) {
   const [demo, setDemo] = useState(false);
   const [recovered, setRecovered] = useState(false);
 
+  // jednostka z planu, którą właśnie realizujemy (zapamiętana, żeby przetrwała odświeżenie strony)
+  const targetKey = `runtrack.target.v1.${userId}`;
+  const [target, setTargetState] = useState(null);
+  const setTarget = (s) => {
+    setTargetState(s);
+    try {
+      if (s) localStorage.setItem(targetKey, JSON.stringify(s));
+      else localStorage.removeItem(targetKey);
+    } catch (e) {
+      /* ignoruj */
+    }
+  };
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(targetKey);
+      if (raw) setTargetState(JSON.parse(raw));
+    } catch (e) {
+      /* ignoruj */
+    }
+  }, [targetKey]);
+
   const phaseRef = useRef('idle');
   const tracker = useRef(new Tracker());
   const watchId = useRef(null);
@@ -246,6 +267,7 @@ export function TrackerProvider({ children }) {
     stopWatch();
     releaseWakeLock();
     clearSaved();
+    setTarget(null);
     demoRef.current = false;
     setDemo(false);
     tracker.current = new Tracker();
@@ -342,6 +364,8 @@ export function TrackerProvider({ children }) {
     result,
     demo,
     recovered,
+    target,
+    setTarget,
     active: phase === 'running' || phase === 'searching' || phase === 'paused',
     wakeLockSupported: typeof navigator !== 'undefined' && 'wakeLock' in navigator,
     secure: typeof window !== 'undefined' && window.isSecureContext,

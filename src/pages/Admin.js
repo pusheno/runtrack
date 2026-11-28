@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useData } from '../context/DataContext';
 import { client, listAll } from '../lib/api';
+import { api, apiAvailable } from '../lib/awsApi';
 import { BarChart } from '../components/Charts';
 import { aggregate, toCsv } from '../lib/adminStats';
 import { today, fmtKm, fmtPace } from '../lib/utils';
@@ -18,6 +19,18 @@ function Tile({ label, value, sub }) {
   );
 }
 
+const R = 'eu-west-1';
+const AWS_LINKS = [
+  { name: 'Lambda', href: `https://${R}.console.aws.amazon.com/lambda/home?region=${R}#/functions` },
+  { name: 'API Gateway', href: `https://${R}.console.aws.amazon.com/apigateway/main/apis?region=${R}` },
+  { name: 'Cognito', href: `https://${R}.console.aws.amazon.com/cognito/v2/idp/user-pools?region=${R}` },
+  { name: 'DynamoDB', href: `https://${R}.console.aws.amazon.com/dynamodbv2/home?region=${R}#tables` },
+  { name: 'S3', href: `https://s3.console.aws.amazon.com/s3/buckets?region=${R}` },
+  { name: 'CloudWatch', href: `https://${R}.console.aws.amazon.com/cloudwatch/home?region=${R}#dashboards:` },
+  { name: 'SNS', href: `https://${R}.console.aws.amazon.com/sns/v3/home?region=${R}#/topics` },
+  { name: 'Location Service', href: `https://${R}.console.aws.amazon.com/location/home?region=${R}` },
+];
+
 const COLUMNS = [
   { key: 'nickname', label: 'Pseudonim', get: (r) => (r.nickname || '').toLowerCase() },
   { key: 'runs', label: 'Biegi', get: (r) => r.runs },
@@ -33,6 +46,9 @@ export default function Admin() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [sort, setSort] = useState({ key: 'totalKm', dir: -1 });
+  const [banned, setBanned] = useState(new Set());
+  const [banMsg, setBanMsg] = useState('');
+  const [banBusy, setBanBusy] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,7 +60,39 @@ export default function Admin() {
     } finally {
       setLoading(false);
     }
+    if (apiAvailable()) {
+      try {
+        const r = await api('/admin/banned', { auth: true });
+        setBanned(new Set(r.banned || []));
+      } catch (e) {
+        setBanMsg(`Nie pobrano listy banów: ${e.message}`);
+      }
+    }
   }, []);
+
+  // blokada / odblokowanie konta (API Gateway -> Lambda -> Cognito)
+  const toggleBan = async (r) => {
+    const isBanned = banned.has(r.id);
+    const q = isBanned
+      ? `Odblokować konto „${r.nickname}”?`
+      : `Zbanować „${r.nickname}”? Konto zostanie zablokowane, użytkownik zostanie wylogowany, a jego wyniki znikną z rankingu.`;
+    if (!window.confirm(q)) return;
+    setBanBusy(r.id);
+    setBanMsg('');
+    try {
+      await api('/admin/ban', { method: 'POST', auth: true, body: { userId: r.id, banned: !isBanned } });
+      setBanned((s) => {
+        const n = new Set(s);
+        if (isBanned) n.delete(r.id);
+        else n.add(r.id);
+        return n;
+      });
+    } catch (e) {
+      setBanMsg(e.message || 'Nie udało się zmienić statusu konta.');
+    } finally {
+      setBanBusy('');
+    }
+  };
 
   useEffect(() => {
     if (isAdmin) load();
@@ -96,6 +144,16 @@ export default function Admin() {
         </div>
       </div>
 
+      <section className="card">
+        <h2>Usługi AWS (region eu-west-1)</h2>
+        <div className="aws-links">
+          {AWS_LINKS.map((l) => (
+            <a key={l.name} href={l.href} target="_blank" rel="noreferrer">{l.name}</a>
+          ))}
+        </div>
+        <p className="muted small">Alarmy CloudWatch i opinie użytkowników trafiają na e-mail przez Amazon SNS.</p>
+      </section>
+
       {error && <section className="card notice bad">{error}</section>}
       {!rows && !error && <p className="muted">Ładowanie…</p>}
 
@@ -144,6 +202,7 @@ export default function Admin() {
 
           <section className="card">
             <h2>Użytkownicy ({rows.length})</h2>
+            {banMsg && <p className="bad">{banMsg}</p>}
             <div className="table-wrap">
               <table>
                 <thead>
@@ -154,18 +213,26 @@ export default function Admin() {
                       </th>
                     ))}
                     <th>Plan</th>
+                    {apiAvailable() && <th>Konto</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {sorted.map((r) => (
-                    <tr key={r.id}>
-                      <td>{r.nickname}</td>
+                    <tr key={r.id} className={banned.has(r.id) ? 'row-banned' : ''}>
+                      <td>{r.nickname}{banned.has(r.id) && <span className="chip bad" style={{ marginLeft: 6 }}>ban</span>}</td>
                       <td>{r.runs}</td>
                       <td>{fmtKm(r.totalKm, 1)}</td>
                       <td>{r.totalKm > 0 ? fmtPace(r.totalSec / r.totalKm) : '–'}</td>
                       <td>{r.bestPaceSec ? fmtPace(r.bestPaceSec) : '–'}</td>
                       <td>{r.lastRun || '–'}</td>
                       <td>{r.hasPlan ? '✔' : ''}</td>
+                      {apiAvailable() && (
+                        <td>
+                          <button className="ghost small-btn" disabled={banBusy === r.id} onClick={() => toggleBan(r)}>
+                            {banned.has(r.id) ? 'Odbanuj' : 'Zbanuj'}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { api, apiAvailable } from '../lib/awsApi';
+import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useTracker } from '../context/TrackerContext';
 import RunForm from '../components/RunForm';
@@ -13,9 +14,17 @@ import { nextSession } from '../lib/plan';
 export default function Dashboard() {
   const { runs, profile, addRun, plan } = useData();
   const tracker = useTracker();
+  const navigate = useNavigate();
   const next = plan ? nextSession(plan, runs, today()) : null;
   const dayShort = (key) =>
     parseDate(key).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'numeric' });
+
+  // Społeczność: API Gateway -> Lambda -> DynamoDB (ukryte, jeśli API nie jest wdrożone)
+  const [community, setCommunity] = useState(null);
+  useEffect(() => {
+    if (!apiAvailable()) return;
+    api('/stats').then(setCommunity).catch(() => setCommunity(null));
+  }, []);
 
   const d = useMemo(() => {
     const monthKm = sumKm(inMonth(runs, thisMonth()));
@@ -46,13 +55,25 @@ export default function Dashboard() {
       </Link>
 
       {plan && next && (
-        <Link to="/plan" className="card plan-card">
-          <span className="muted small">
-            {next.date === today() ? 'Dziś w planie' : `Następny w planie: ${dayShort(next.date)}`}
-          </span>
-          <strong>{next.title}</strong>
-          <span className="muted small">{next.detail}</span>
-        </Link>
+        <section className="card plan-card">
+          <Link to="/plan" className="plan-link">
+            <span className="muted small">
+              {next.date === today() ? 'Dziś w planie' : `Następny w planie: ${dayShort(next.date)}`}
+            </span>
+            <strong>{next.title}</strong>
+            <span className="muted small">{next.detail}</span>
+          </Link>
+          <button
+            className="start-mini"
+            disabled={tracker.active}
+            onClick={() => {
+              tracker.setTarget(next);
+              navigate('/bieg');
+            }}
+          >
+            ▶ Start tego treningu
+          </button>
+        </section>
       )}
 
       <section className="card">
@@ -110,6 +131,18 @@ export default function Dashboard() {
         <h2>Dodaj trening</h2>
         <RunForm onSubmit={addRun} />
       </section>
+
+      {community && community.runners > 0 && (
+        <section className="card community">
+          <h2>Społeczność RunTrack 🌍</h2>
+          <p>
+            <strong>{community.runners}</strong> biegaczy przebiegło razem{' '}
+            <strong>{fmtKm(community.totalKm, 0)}</strong> w {community.totalRuns} biegach
+            {community.avgPaceSec ? <> · średnie tempo {fmtPace(community.avgPaceSec)}</> : null}
+            {' · '}aktywnych w ostatnich 30 dniach: {community.active30}
+          </p>
+        </section>
+      )}
 
       <section className="card">
         <h2>Kilometry tygodniowo</h2>
