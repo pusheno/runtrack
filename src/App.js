@@ -1,4 +1,5 @@
-import { Authenticator } from '@aws-amplify/ui-react';
+import { Authenticator, translations } from '@aws-amplify/ui-react';
+import { I18n } from 'aws-amplify/utils';
 import '@aws-amplify/ui-react/styles.css';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
@@ -45,9 +46,32 @@ function AppRoutes() {
   );
 }
 
+// Ekran logowania po polsku (gotowe tłumaczenia Amplify UI + kilka własnych komunikatów)
+I18n.putVocabularies(translations);
+I18n.putVocabulariesForLanguage('pl', {
+  'User is disabled.': 'To konto zostało zablokowane przez administratora.',
+  'User is disabled': 'To konto zostało zablokowane przez administratora.',
+  'User does not exist.': 'Niepoprawny e-mail lub hasło.',
+  'Incorrect username or password.': 'Niepoprawny e-mail lub hasło.',
+  'Network error': 'Brak połączenia z siecią.',
+});
+I18n.setLanguage('pl');
+
+const authComponents = {
+  Header() {
+    return (
+      <div className="auth-brand">
+        <div className="auth-logo" aria-hidden="true">🏃</div>
+        <h1>RunTrack</h1>
+        <p>Twoje postępy w bieganiu, zawsze pod ręką.</p>
+      </div>
+    );
+  },
+};
+
 export default function App() {
   return (
-    <Authenticator>
+    <Authenticator components={authComponents}>
       {({ signOut, user }) => (
         <DataProvider user={user} signOut={signOut}>
           <TrackerProvider>

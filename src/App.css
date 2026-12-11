@@ -218,3 +218,22 @@ textarea.wide { width: 100%; box-sizing: border-box; font: inherit; padding: 10p
 .card.target p { margin: 2px 0; }
 .small-btn { padding: 4px 10px; font-size: .8rem; }
 tr.row-banned td { opacity: .55; }
+
+/* ---- ekran logowania: wyśrodkowany w pionie i poziomie ---- */
+[data-amplify-authenticator] {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+[data-amplify-authenticator] [data-amplify-container] {
+  width: 100%;
+  max-width: 420px;
+}
+.auth-brand { text-align: center; padding: 8px 16px 16px; }
+.auth-logo { font-size: 2.6rem; line-height: 1; }
+.auth-brand h1 { margin: 8px 0 4px; font-size: 1.7rem; }
+.auth-brand p { margin: 0; color: #6b7280; font-size: .95rem; }
