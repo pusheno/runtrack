@@ -54,8 +54,40 @@ I18n.putVocabulariesForLanguage('pl', {
   'User does not exist.': 'Niepoprawny e-mail lub hasło.',
   'Incorrect username or password.': 'Niepoprawny e-mail lub hasło.',
   'Network error': 'Brak połączenia z siecią.',
+  'Enter your Email': 'Wpisz swój e-mail',
+  'Enter your email': 'Wpisz swój e-mail',
+  'Enter your Password': 'Wpisz hasło',
+  'Enter your password': 'Wpisz hasło',
+  'Please confirm your Password': 'Powtórz hasło',
+  'Enter your Confirmation Code': 'Wpisz kod z e-maila',
+  'Enter your Code': 'Wpisz kod z e-maila',
+  'Enter your New Password': 'Wpisz nowe hasło',
 });
 I18n.setLanguage('pl');
+
+// Etykiety i placeholdery pól (nadpisują angielskie domyślne teksty)
+const formFields = {
+  signIn: {
+    username: { label: 'E-mail', placeholder: 'Wpisz swój e-mail' },
+    password: { label: 'Hasło', placeholder: 'Wpisz hasło' },
+  },
+  signUp: {
+    email: { label: 'E-mail', placeholder: 'Wpisz swój e-mail', order: 1 },
+    password: { label: 'Hasło', placeholder: 'Wpisz hasło', order: 2 },
+    confirm_password: { label: 'Potwierdź hasło', placeholder: 'Powtórz hasło', order: 3 },
+  },
+  confirmSignUp: {
+    confirmation_code: { label: 'Kod weryfikacyjny', placeholder: 'Wpisz kod z e-maila' },
+  },
+  forgotPassword: {
+    username: { label: 'E-mail', placeholder: 'Wpisz swój e-mail' },
+  },
+  confirmResetPassword: {
+    confirmation_code: { label: 'Kod weryfikacyjny', placeholder: 'Wpisz kod z e-maila' },
+    password: { label: 'Nowe hasło', placeholder: 'Wpisz nowe hasło' },
+    confirm_password: { label: 'Potwierdź hasło', placeholder: 'Powtórz nowe hasło' },
+  },
+};
 
 const authComponents = {
   Header() {
@@ -71,7 +103,7 @@ const authComponents = {
 
 export default function App() {
   return (
-    <Authenticator components={authComponents}>
+    <Authenticator components={authComponents} formFields={formFields}>
       {({ signOut, user }) => (
         <DataProvider user={user} signOut={signOut}>
           <TrackerProvider>
